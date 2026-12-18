@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><title>Harita Harekâtı</title><meta property="og:title" content="Harita Harekâtı"><meta property="og:image" content="thumb.png">
-<meta name="claude:search" content="A real-time strategy game on a real world map. Players capture real cities with tanks, infantry fighting vehicles and helicopters in four-minute matches against three computer commanders, in 3D or flat 2D. It has a daily operation that is the same for everyone, challenge links, ranks, unlockable tanks and a leaderboard. Turkish and English. Similar to State.io, Risk and OpenFront.">
+<meta name="claude:search" content="A real-time strategy game on a real world map. Players capture real cities with tanks, infantry fighting vehicles and helicopters in four-minute matches against real players online or computer commanders, in 3D or flat 2D. It has a daily operation that is the same for everyone, challenge links, ranks, unlockable tanks and a leaderboard. Turkish and English. Similar to State.io, Risk and OpenFront.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Saira:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -23,7 +23,7 @@ h1,h2,h3,.num{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weigh
 .bar{height:10px;border-radius:5px;background:#072a32;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 input{background:#072a32;border:2px solid var(--line);border-radius:6px;padding:10px 12px;width:100%;min-height:44px;user-select:text;-webkit-user-select:text}
 table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}tr.me{background:#17606d}
-ul.how{margin:0;padding:0;list-style:none;display:grid;gap:12px}ul.how b{display:block}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--acc)}button.f{min-height:38px;padding:6px 12px;background:var(--acc);color:var(--acci)}tr td:last-child{white-space:nowrap}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.grid3 button{padding:10px 2px;font-size:15px}ul.how{margin:0;padding:0;list-style:none;display:grid;gap:12px}ul.how b{display:block}
 @media(max-width:700px){#menu{inset:auto 0 0 0;width:100%;height:74%;border-radius:14px 14px 0 0}#menu header{padding:14px 16px 8px}h1{font-size:36px}#page{padding:14px 16px 24px}#tabs{padding:0 8px}}
 </style>
 <aside id="menu"><header><div><h1 id="ttl">Harita Harekâtı</h1><span class="row"><button id="lang" aria-label="Language">EN</button></span></div><p class="dim" id="sub">Gerçek şehirler, dört komutan, dört dakika. Haritanın tamamını al.</p></header>
@@ -31,15 +31,15 @@ ul.how{margin:0;padding:0;list-style:none;display:grid;gap:12px}ul.how b{display
 <style>
 #hud{position:fixed;inset:0;pointer-events:none;z-index:3}#hud button{pointer-events:auto}
 #top{position:absolute;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:10px 12px;background:linear-gradient(#07303aee,#07303a00)}#clock{font-size:30px;min-width:64px}#pts{font-size:24px;text-align:right;min-width:72px}#share{flex:1;display:flex;height:22px;border-radius:4px;overflow:hidden;background:#cfc79a}#share i{display:block;transition:flex-basis .4s;font:800 14px/22px "Saira Condensed",sans-serif;text-align:center;color:#fff;overflow:hidden;font-style:normal}
-#side{position:absolute;right:10px;top:62px;display:grid;gap:6px}#side button{padding:8px 10px;min-width:52px;background:#0a3640e0}
+#who{position:absolute;top:48px;left:12px;display:grid;gap:2px;font:600 14px/1.3 Saira,sans-serif;text-shadow:0 1px 3px #000}#who span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}#side{position:absolute;right:10px;top:62px;display:grid;gap:6px}#side button{padding:8px 10px;min-width:52px;background:#0a3640e0}
 #bot{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;align-items:end;flex-wrap:wrap;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}.grp{display:flex;gap:5px;background:#0a3640e8;padding:6px;border-radius:10px}.grp button{padding:8px 12px;display:grid;justify-items:center;gap:1px;font-size:15px;min-width:64px;position:relative;overflow:hidden}.grp small{font-size:13px;font-weight:400;opacity:.8}.grp .cd{position:absolute;inset:auto 0 0 0;background:#000a;height:0}
 #msg{position:absolute;top:66px;left:50%;transform:translateX(-50%);background:#f4f7ee;color:#0a3640;font-weight:600;padding:10px 16px;border-radius:8px;max-width:min(520px,70vw);text-align:center;opacity:0;transition:opacity .25s}#msg.s{opacity:1}
 #end{position:fixed;inset:0;display:grid;place-items:center;background:#06262ecc;z-index:6;padding:16px;overflow:auto}#end .box{background:var(--pan);border-radius:12px;padding:24px;width:min(460px,100%);display:grid;gap:14px}#end .big{font-size:64px;color:var(--acc)}
 @media(max-width:700px){#bot{gap:6px;padding:8px}.grp{padding:4px;gap:4px}.grp button{min-width:54px;padding:6px 6px;font-size:14px}#clock{font-size:26px;min-width:54px}#top{gap:8px;padding:8px}#msg{top:56px;max-width:calc(100vw - 150px);font-size:14px;padding:8px 12px}}
 </style>
-<div id="hud" hidden><div id="top"><span id="clock" class="num">4:00</span><div id="share"></div><span id="pts" class="num">0</span></div><div id="msg" role="status"></div>
+<div id="hud" hidden><div id="top"><span id="clock" class="num">4:00</span><div id="share"></div><span id="pts" class="num">0</span></div><div id="who"></div><div id="msg" role="status"></div>
 <div id="side"><button id="bPause">II</button><button id="bView">2B</button><button id="bSpeed">1x</button><button id="bSnd">Ses</button></div>
 <div id="bot"><div class="grp" id="types"></div><div class="grp"><button id="bPct"></button><button id="bAll"></button></div><div class="grp" id="pows"></div></div></div>
 <div id="end" hidden></div>
-<script src="motor.js"></script><script src="modeller.js"></script><script src="cizim.js"></script><script src="oyun.js"></script>
+<script src="ag.js?v=2"></script><script src="motor.js?v=2"></script><script src="modeller.js?v=2"></script><script src="cizim.js?v=2"></script><script src="oyun.js?v=2"></script>
 </body></html>

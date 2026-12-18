@@ -19,7 +19,7 @@ const LIMIT=240,DT=.05;
 class War{
  constructor(T,seed,lvl,demo){
   this.T=T;this.F=frame(T);this.lvl=lvl;this.L=LEVELS[lvl];this.demo=demo;this.r=rng(seed);this.t=0;this.ev=[];this.conv=[];this.id=1;this.over=null;this.mask=null;
-  this.kill=[0,0,0,0,0];this.took=[0,0,0,0,0];this.cd=[0,18,24];this.next=[0,0,0,0,0];this.alive=[0,1,1,1,1];this.history=[];
+  this.kill=[0,0,0,0,0];this.took=[0,0,0,0,0];this.CD=[0,1,2,3,4].map(()=>[0,18,24]);this.cd=this.CD[1];this.hum=[0,demo?0:1,0,0,0];this.slave=false;this.log=null;this.k=0;this.outT=[0,0,0,0,0];this.next=[0,0,0,0,0];this.alive=[0,1,1,1,1];this.history=[];
   const r=this.r;this.c=T.c.map((c,i)=>({i,name:c[0],x:this.F.X(c[1]),z:this.F.Z(c[2]),big:!!c[3],o:0,n:(c[3]?14:6)+Math.floor(r()*9),type:Math.floor(r()*3),from:0,ct:-9,hit:-9}));
   // üsler: birbirine en uzak dört büyük şehir; yer dağıtımı tohumdan
   const B=this.c.filter(c=>c.big),best=[B[Math.floor(r()*B.length)]];while(best.length<4){let m=null,d=-1;for(const c of B.length>3?B:this.c){if(best.includes(c))continue;const q=Math.min(...best.map(b=>Math.hypot(b.x-c.x,b.z-c.z)));if(q>d){d=q;m=c}}best.push(m)}
@@ -28,14 +28,15 @@ class War{
   for(let o=1;o<5;o++)this.next[o]=2+r()*2.5;
  }
  cap(c){return c.big?70:45}
- rate(c){return(c.big?1.35:.8)*(c.o===1&&!this.demo?1:this.L.prod)}
+ rate(c){return(c.big?1.35:.8)*(this.hum[c.o]?1:this.L.prod)}
  sea(x,z){const m=this.mask;if(!m)return false;const i=Math.floor((x/m.w+.5)*m.n),j=Math.floor((z/m.h+.5)*m.m);return i>=0&&j>=0&&i<m.n&&j<m.m?!m.d[j*m.n+i]:true}
- send(c,to,pct){if(c===to||!c.o)return 0;const n=Math.floor(c.n*pct);if(n<2)return 0;c.n-=n;const d=Math.hypot(to.x-c.x,to.z-c.z);this.conv.push({id:this.id++,o:c.o,type:c.type,n,n0:n,a:c,b:to,x:c.x,z:c.z,dx:(to.x-c.x)/d,dz:(to.z-c.z)/d,d,s:0,sea:false,born:this.t});this.ev.push({k:'go',o:c.o,x:c.x,z:c.z,type:c.type});return n}
- setType(c,k){if(c.type!==k){c.type=k;c.hold=this.t+2.5}}
- strike(c,o){if(o===1){if(this.cd[1]>0)return false;this.cd[1]=32}c.hitAt=this.t+1.5;c.hitBy=o;this.ev.push({k:'jet',x:c.x,z:c.z,o});return true}
- drop(c,o){if(o===1){if(this.cd[2]>0)return false;this.cd[2]=38}c.dropAt=this.t+1.8;this.ev.push({k:'drop',x:c.x,z:c.z,o});return true}
+ send(c,to,pct){if(c===to||!c.o)return 0;const n=Math.floor(c.n*pct);if(n<2)return 0;this.launch(c,to,n,c.o,c.type,this.id);return n}
+ launch(c,to,n,o,type,id){this.id=Math.max(this.id,id+1);c.n-=n;if(this.log)this.log.push(['s',this.k,c.i,to.i,n,o,type,id]);const d=Math.hypot(to.x-c.x,to.z-c.z);this.conv.push({id,o,type,n,n0:n,a:c,b:to,x:c.x,z:c.z,dx:(to.x-c.x)/d,dz:(to.z-c.z)/d,d,s:0,sea:false,born:this.t});this.ev.push({k:'go',o,x:c.x,z:c.z,type})}
+ setType(c,k){if(c.type!==k){c.type=k;c.hold=this.t+2.5;if(this.log)this.log.push(['t',this.k,c.i,k])}}
+ strike(c,o){if(this.hum[o]&&!this.slave){if(this.CD[o][1]>0)return false}this.CD[o][1]=32;if(this.log)this.log.push(['j',this.k,c.i,o]);c.hitAt=this.t+1.5;c.hitBy=o;this.ev.push({k:'jet',x:c.x,z:c.z,o});return true}
+ drop(c,o){if(this.hum[o]&&!this.slave){if(this.CD[o][2]>0)return false}this.CD[o][2]=38;if(this.log)this.log.push(['d',this.k,c.i,o]);c.dropAt=this.t+1.8;this.ev.push({k:'drop',x:c.x,z:c.z,o});return true}
  step(){
-  if(this.over)return;this.t+=DT;const t=this.t;for(const i of[1,2])this.cd[i]=Math.max(0,this.cd[i]-DT);
+  if(this.over)return;this.k++;this.t+=DT;const t=this.t;for(const q of this.CD)for(const i of[1,2])q[i]=Math.max(0,q[i]-DT);
   for(const c of this.c){if(c.o&&!(c.hold>t)){const m=this.cap(c);if(c.n<m)c.n=Math.min(m,c.n+this.rate(c)*DT);else c.n=Math.max(m,c.n-1.5*DT)}
    if(c.hitAt&&t>=c.hitAt){c.hitAt=0;if(c.o!==c.hitBy){const l=Math.max(Math.min(c.n,6),c.n*.45);c.n-=l;this.kill[c.hitBy]+=l;this.ev.push({k:'bomb',x:c.x,z:c.z})}}
    if(c.dropAt&&t>=c.dropAt){c.dropAt=0;c.n+=14;this.ev.push({k:'land',x:c.x,z:c.z,o:c.o})}}
@@ -48,15 +49,22 @@ class War{
    if(p>d){const left=Math.max(1,(p-d)/m);if(c.o)this.kill[u.o]+=d;this.kill[c.o]+=u.n-left;c.from=c.o;c.o=u.o;c.n=left;c.type=u.type;c.ct=t;this.took[u.o]++;this.ev.push({k:'take',c,o:u.o,from:c.from,x:c.x,z:c.z})}
    else{c.n-=p;c.hit=t;if(c.o)this.kill[u.o]+=p;this.kill[c.o]+=u.n;this.ev.push({k:'boom',x:c.x,z:c.z})}u.n=0}
   if(L.some(u=>u.n<=0))this.conv=L.filter(u=>u.n>0);
-  for(let o=this.demo?1:2;o<5;o++)if(this.alive[o]&&t>=this.next[o]){this.next[o]=t+this.L.think*(.7+this.r()*.6);this.think(o)}
-  if(Math.round(t/DT)%20===0){const s=this.standing();for(const q of s)if(this.alive[q.o]&&!q.cities&&!this.conv.some(u=>u.o===q.o)){this.alive[q.o]=0;this.ev.push({k:'out',o:q.o})}
+  if(!this.slave)for(let o=1;o<5;o++)if(!this.hum[o]&&this.alive[o]&&t>=this.next[o]){this.next[o]=t+this.L.think*(.7+this.r()*.6);this.think(o)}
+  if(Math.round(t/DT)%20===0){const s=this.standing();for(const q of s)if(this.alive[q.o]&&!q.cities&&!this.conv.some(u=>u.o===q.o)){this.alive[q.o]=0;this.outT[q.o]=t;this.ev.push({k:'out',o:q.o})}
    this.history.push(this.share(1));const live=s.filter(q=>this.alive[q.o]);
-   if(t>=LIMIT||live.length<2||(!this.demo&&!this.alive[1]))this.finish()}
+   if(!this.slave&&(t>=LIMIT||live.length<2||(!this.demo&&!this.hum.some((h,o)=>h&&this.alive[o])))){if(this.log)this.log.push(['e',this.k]);this.finish()}}
  }
  share(o){return this.c.filter(c=>c.o===o).length/this.c.length}
- standing(){const a=[1,2,3,4].map(o=>{const c=this.c.filter(c=>c.o===o);return{o,cities:c.length,n:c.reduce((s,c)=>s+c.n,0)+this.conv.reduce((s,u)=>s+(u.o===o?u.n:0),0)}});return a.sort((p,q)=>q.cities-p.cities||q.n-p.n)}
- score(end){const c=this.c.filter(c=>c.o===1).length,win=end&&this.standing()[0].o===1,all=win&&this.standing().slice(1).every(q=>!this.alive[q.o]);return Math.round((c*150+this.kill[1]*2+this.took[1]*25+(win?1500:0)+(all?(LIMIT-this.t)*12+1000:0))*this.L.mul)}
+ standing(){const a=[1,2,3,4].map(o=>{const c=this.c.filter(c=>c.o===o);return{o,cities:c.length,n:c.reduce((s,c)=>s+c.n,0)+this.conv.reduce((s,u)=>s+(u.o===o?u.n:0),0)}});return a.sort((p,q)=>q.cities-p.cities||q.n-p.n||this.outT[q.o]-this.outT[p.o])}
+ score(end,o=1){const c=this.c.filter(c=>c.o===o).length,win=end&&this.standing()[0].o===o,all=win&&this.standing().slice(1).every(q=>!this.alive[q.o]);return Math.round((c*150+this.kill[o]*2+this.took[o]*25+(win?1500:0)+(all?(LIMIT-this.t)*12+1000:0))*this.L.mul)}
  finish(){const s=this.standing();this.over={rank:s.findIndex(q=>q.o===1)+1,score:this.score(true),total:s.slice(1).every(q=>!this.alive[q.o])&&s[0].o===1}}
+ // ---- çevrimiçi: kurucu tam durumu ve komut kaydını yollar, diğerleri aynı motoru bu kayıtla yürütür
+ snap(){const f=v=>Math.round(v*100)/100;return{k:this.k,t:this.t,id:this.id,kill:this.kill.map(f),took:this.took,alive:this.alive,out:this.outT,hum:this.hum,cd:this.CD.map(a=>a.map(f)),c:this.c.map(c=>[c.o,f(c.n),c.type,f(c.hold||0),c.hitAt||0,c.hitBy||0,c.dropAt||0]),u:this.conv.map(u=>[u.id,u.o,u.type,f(u.n),u.a.i,u.b.i,f(u.s)])}}
+ load(s,P){const q=a=>{const r=a.slice();a.forEach((v,o)=>r[P(o)]=v);return r};this.k=s.k;this.t=s.t;this.id=s.id;this.kill=q(s.kill);this.took=q(s.took);this.alive=q(s.alive);this.outT=q(s.out);this.hum=q(s.hum);this.CD=q(s.cd);this.cd=this.CD[1];
+  s.c.forEach((v,i)=>{const c=this.c[i],o=P(v[0]);if(!c)return;if(c.o!==o){c.from=c.o;c.o=o;if(s.k)c.ct=s.t}[,c.n,c.type,c.hold,c.hitAt,c.hitBy,c.dropAt]=v;c.hitBy=P(c.hitBy)});
+  const M=new Map(this.conv.map(u=>[u.id,u]));this.conv=s.u.map(([id,o,type,n,a,b,S])=>{const A=this.c[a],B=this.c[b],d=Math.hypot(B.x-A.x,B.z-A.z),u=M.get(id)||{id,n0:n,born:s.t,sea:false};return Object.assign(u,{o:P(o),type,n,a:A,b:B,d,dx:(B.x-A.x)/d,dz:(B.z-A.z)/d,s:S,x:A.x+(B.x-A.x)/d*S,z:A.z+(B.z-A.z)/d*S})})}
+ apply(e,P){const c=this.c[e[2]];if(e[0]==='s')this.launch(c,this.c[e[3]],e[4],P(e[5]),e[6],e[7]);else if(e[0]==='t')this.setType(c,e[3]);else if(e[0]==='j')this.strike(c,P(e[3]));else if(e[0]==='d')this.drop(c,P(e[3]));else if(e[0]==='h')this.hum[P(e[2])]=0;else if(e[0]==='e')this.finish()}
+ bot(o){this.hum[o]=0;this.next[o]=this.t+1;if(this.log)this.log.push(['h',this.k,o])}
  think(o){
   const r=this.r,S=this.L.smart,own=this.c.filter(c=>c.o===o);if(!own.length)return;const D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),inc=(c,f)=>this.conv.reduce((s,u)=>s+(u.b===c&&f(u)?u.n:0),0);
   for(const c of own){const e=inc(c,u=>u.o!==o),m=inc(c,u=>u.o===o);if(e>c.n+m&&r()<S){const h=own.filter(q=>q!==c&&q.n>8).sort((p,q)=>D(p,c)-D(q,c))[0];if(h&&D(h,c)<26){this.send(h,c,.6);return}}}
