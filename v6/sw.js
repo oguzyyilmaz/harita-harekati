@@ -1,5 +1,5 @@
 // Sayfa önce ağdan (hep güncel), dosyalar ve arazi karoları önbellekten.
-const C='hh6-1';
+const C='hh6-2';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('hh6-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||!/^https?:$/.test(u.protocol))return;
