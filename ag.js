@@ -2,7 +2,7 @@
    maç verisi tarayıcıdan tarayıcıya (WebRTC) gider; doğrudan bağlantı kurulamazsa röleler taşır. */
 const Net=(()=>{
 const RELAYS=window.__ROLELER||['wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://offchain.pub','wss://relay.snort.social'];
-const APP='harita-harekati-1',LIVE=25078,SCORE=30078,enc=new TextEncoder,now=()=>Date.now();
+const APP=window.__UYG||'harita-harekati-1',LIVE=25078,SCORE=30078,enc=new TextEncoder,now=()=>Date.now();
 let S=null,sk,pk='',ready=false,subs={},sid=0;const socks=[],seen=new Set(),N={pk:'',rows:new Map(),online:new Map(),rooms:new Map(),on(){},open:()=>socks.filter(s=>s.up).length};
 const hex=b=>S.etc.bytesToHex(b),un=h=>S.etc.hexToBytes(h),sha=async b=>new Uint8Array(await crypto.subtle.digest('SHA-256',b)),cat=(...a)=>S.etc.concatBytes(...a),big=b=>BigInt('0x'+hex(b)),b32=n=>un(n.toString(16).padStart(64,'0'));
 // ---- BIP-340 imza

@@ -14,3 +14,11 @@ Sınır verisi: Natural Earth (world-atlas).
 - Kurucunun tarayıcısı savaşı yürütür, diğerleri aynı motoru onun komut kaydıyla çalıştırır (`motor.js`).
 - Sıralama, oyuncuların imzalı kayıtlarından oluşur. Hakem sunucusu olmadığı için puanlar hileye karşı korumalı değildir.
 - `secp256k1.js`: noble-secp256k1 2.3.0 (MIT, Paul Miller).
+
+## v2 (`v2/`)
+
+Yakın ölçek: gerçek yükseklik verisi üstünde tank, topçu, helikopter ve hava savunma.
+
+- `motor2.js`: savaş motoru, yol bulma, sınıf dengesi (`UNIT`, `HIT`, `KIND` tabloları).
+- `arazi.js`: yükseklik karolarını indirir ve araziyi çizer. Veri: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
+- `oyun2.js`: arayüz ve çevrimiçi savaş. `ag.js`, `cizim.js` ve `secp256k1.js` v1 ile ortaktır.

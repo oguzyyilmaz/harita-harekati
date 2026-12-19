@@ -1,0 +1,52 @@
+/* Gerçek arazi: AWS "Terrain Tiles" (Mapzen/Tilezen, terrarium) yükseklik karoları + kabartma çizimi. cizim.js'teki View'i genişletir. */
+const TILE='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/',TZ=8,PAD=1.22,TERR={};
+function loadTerrain(T){return TERR[T.id]=TERR[T.id]||(async()=>{
+ const F=frame(T),w=F.w*PAD,h=F.h*PAD,N=2**TZ,tx=x=>(F.lon(x)+180)/360*N,ty=z=>(180-F.my(z))/360*N,x0=tx(-w/2),x1=tx(w/2),y0=ty(-h/2),y1=ty(h/2),X0=Math.floor(x0),X1=Math.floor(x1),Y0=Math.floor(y0),Y1=Math.floor(y1),W=(X1-X0+1)*256,H=(Y1-Y0+1)*256,A=new Float32Array(W*H),jobs=[];
+ const one=async(i,j,n=0)=>{try{const r=await fetch(`${TILE}${TZ}/${i}/${j}.png`);if(!r.ok)throw 0;const m=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),c=document.createElement('canvas');c.width=c.height=256;const k=c.getContext('2d',{willReadFrequently:true});k.drawImage(m,0,0);const d=k.getImageData(0,0,256,256).data,ox=(i-X0)*256,oy=(j-Y0)*256;for(let y=0;y<256;y++)for(let x=0;x<256;x++){const q=(y*256+x)*4;A[(oy+y)*W+ox+x]=d[q]*256+d[q+1]+d[q+2]/256-32768}}catch(e){if(n<2){await new Promise(r=>setTimeout(r,500*(n+1)));return one(i,j,n+1)}throw new Error('arazi')}};
+ for(let j=Y0;j<=Y1;j++)for(let i=X0;i<=X1;i++)jobs.push(one(i,j));await Promise.all(jobs);
+ const hAt=(x,z)=>{const a=Math.max(0,Math.min(W-1.001,(x0+(x/w+.5)*(x1-x0)-X0)*256-.5)),b=Math.max(0,Math.min(H-1.001,(y0+(z/h+.5)*(y1-y0)-Y0)*256-.5)),i=Math.floor(a),j=Math.floor(b),f=a-i,g=b-j,q=j*W+i;return(A[q]*(1-f)+A[q+1]*f)*(1-g)+(A[q+W]*(1-f)+A[q+W+1]*f)*g};
+ const G=new Ground(T,hAt),s=[];for(let i=0;i<1500;i++)s.push(Math.max(0,hAt((i*.6180339%1-.5)*F.w,(i*.7548777%1-.5)*F.h)));s.sort((a,b)=>a-b);const lo=s[60],hi=s[1470];G.w=w;G.hh=h;G.kinds=T.c.map(c=>c[3]);
+ // düşey abartma: en alçak düzlük sıfıra yakın, doruklar yaklaşık 5 birim
+ G.lo=Math.min(lo,lo>250?lo:0);G.S=Math.min(.0042,5/Math.max(300,hi-G.lo));G.sea0=s[60]<=1;G.y=(x,z)=>{const m=hAt(x,z);return m<=0?-.12:Math.max(0,(m-G.lo)*G.S)};return G})().catch(e=>{delete TERR[T.id];throw e})}
+const VS2=VS.replace('uniform vec3 piv;','uniform vec3 piv;uniform sampler2D HT;uniform vec2 E;').replace('q=vec3(q.x+q.y*.45,.03,q.z+q.y*.28);','vec2 g=q.xz;float y=texture(HT,g/E+.5).r;float d=max(q.y-y,0.);g+=vec2(.45,.28)*min(d,3.);q=vec3(g.x,texture(HT,g/E+.5).r+.06,g.y);');
+const MV2=`#version 300 es
+precision highp float;layout(location=0)in vec2 p;uniform mat4 VP;uniform vec2 E;uniform sampler2D HT;out vec2 w;out float y;void main(){w=p*E;y=texture(HT,p+.5).r;vec2 k=abs(p)*2.;float o=max(k.x,k.y);y*=1.-smoothstep(.93,1.,o);gl_Position=VP*vec4(w.x,y,w.y,1.);}`;
+const MF2=`#version 300 es
+precision highp float;in vec2 w;in float y;uniform sampler2D HT,RD;uniform vec2 E,D,px2;uniform vec3 HS;uniform float T,px;uniform int nc;uniform vec4 C[24];uniform vec4 Q[24];uniform vec3 P[5];out vec4 o;
+float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*13.7);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){return ns(p)*.5+ns(p*2.1+7.)*.27+ns(p*4.3+3.)*.15+ns(p*8.7)*.08;}
+void main(){vec2 uv=w/E+.5;float m=texture(HT,uv).g;vec2 e=px2;float a=texture(HT,uv-vec2(e.x,0.)).r,b=texture(HT,uv+vec2(e.x,0.)).r,c=texture(HT,uv-vec2(0.,e.y)).r,d=texture(HT,uv+vec2(0.,e.y)).r;
+vec2 gr=vec2(b-a,d-c)/(2.*e*E);vec3 n=normalize(vec3(-gr.x*1.5,1.,-gr.y*1.5));float sl=length(gr)*HS.z;
+float f=fb(w*.5),g=ns(w*3.1),far=clamp(1.-px*5.,0.,1.);
+vec3 land=mix(vec3(.66,.68,.40),vec3(.80,.74,.50),smoothstep(.3,.7,f));
+// tarla parçaları: düz yerlerde
+vec2 q=w*1.15+vec2(ns(w*.7),ns(w*.7+9.))*1.2;vec2 ci=floor(q);float h=h2(ci);vec2 cf=abs(fract(q)-.5);vec3 crop=h<.3?vec3(.78,.72,.42):h<.55?vec3(.54,.63,.31):h<.8?vec3(.68,.70,.40):vec3(.60,.48,.33);crop*=.96+.06*sin((h<.5?q.x:q.y)*34.)*far;float flat_=1.-smoothstep(.05,.13,sl);land=mix(land,crop,flat_*.62*smoothstep(.2,.45,f)*(1.-smoothstep(900.,1700.,m)));land=mix(land,land*.8,flat_*.5*smoothstep(.46,.49,max(cf.x,cf.y))*far);
+float wood=smoothstep(.50,.62,fb(w*.33+21.)+sl*.55)*(1.-smoothstep(1700.,2300.,m));land=mix(land,vec3(.27,.40,.23)*(.82+.36*g),wood*.86);
+land=mix(land,vec3(.60,.55,.47)*(.85+.3*g),smoothstep(.38,.75,sl+(g-.5)*.12)+.55*smoothstep(1900.,2700.,m));land=mix(land,vec3(.95,.97,.98),smoothstep(2650.,3150.,m+(f-.5)*900.-sl*500.));
+float cl=abs(fract(m/HS.y-.5)-.5)*HS.y,gw=max(fwidth(m),.5);land*=1.-.16*(1.-smoothstep(0.,1.6,cl/gw));
+float lt=max(dot(n,normalize(vec3(-.55,.62,-.42))),0.);land*=.52+.80*lt;
+float d0=1e9,d1=1e9;int i0=0,i1=0;for(int i=0;i<nc;i++){float r=distance(w,C[i].xy)+.7*(ns(w*.7+float(i))-.5);if(r<d0){d1=d0;i1=i0;d0=r;i0=i;}else if(r<d1){d1=r;i1=i;}}
+int ow=int(C[i0].z),pr=int(Q[i0].x);float rr=Q[i0].y;if(rr<40.&&d0>rr)ow=pr;int ob=int(C[i1].z);
+vec4 R=texture(RD,uv);land=mix(land,vec3(.68,.66,.62)*(.6+.6*g),R.g*.6);land=mix(land,vec3(.93,.88,.74),R.r*.9);
+if(ow>0)land=mix(land,P[ow]*(.62+.6*lt),.27);if(rr<40.)land+=(1.-smoothstep(0.,.5,abs(d0-rr)))*.35;
+if(ow!=ob){float k=(d1-d0)*.5;vec3 bc=ow>0?P[ow]*1.15:vec3(.97,.95,.86);land=mix(land,bc,(1.-smoothstep(.06,.06+px*2.2,k))*.8+.28*(1.-smoothstep(0.,1.1,k)));}
+float dp=clamp(-m/900.,0.,1.);vec3 sea=mix(vec3(.22,.56,.60),vec3(.055,.28,.38),sqrt(dp));sea+=.05*(ns(w*2.2+vec2(T*.35,T*.2))-.5)+.045*smoothstep(.9,1.,sin(m*.22+T*.8)*.5+.5)*smoothstep(60.,0.,-m);
+float L=smoothstep(-.5,1.2,m);vec3 col=mix(sea,land,L);vec2 k=abs(w)/D;float v=smoothstep(.96,1.2,max(k.x,k.y));col=mix(col,vec3(.045,.27,.33),v);o=vec4(col,1.);}`;
+class Field extends View{
+ build(){super.build();const g=this.g;this.P=this.prog(VS2,FS);this.M=this.prog(MV2,MF2);this.ht=g.createTexture();const X=240,Y=170,v=new Float32Array(X*Y*2),ix=new Uint32Array((X-1)*(Y-1)*6);let k=0;for(let j=0;j<Y;j++)for(let i=0;i<X;i++){v[(j*X+i)*2]=i/(X-1)-.5;v[(j*X+i)*2+1]=j/(Y-1)-.5;if(i<X-1&&j<Y-1){const q=j*X+i;ix.set([q,q+X,q+1,q+1,q+X,q+X+1],k);k+=6}}
+  this.ma=g.createVertexArray();g.bindVertexArray(this.ma);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,v,g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,ix,g.STATIC_DRAW);g.bindVertexArray(null);this.mn=k;
+  for(const p of[this.P,this.M]){g.useProgram(p.p);g.uniform1i(p.u.HT,1);if(p.u.RD)g.uniform1i(p.u.RD,0)}}
+ land(G){const g=this.g,W=this.phone?768:1024,H=Math.round(W*G.hh/G.w),A=new Float32Array(W*H*2);this.F=G.F;this.G=G;for(let j=0;j<H;j++)for(let i=0;i<W;i++){const x=((i+.5)/W-.5)*G.w,z=((j+.5)/H-.5)*G.hh,m=G.h(x,z);A[(j*W+i)*2]=m<=0?Math.max(-.12,m*.004):Math.max(0,(m-G.lo)*G.S);A[(j*W+i)*2+1]=m}
+  g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.ht);g.texImage2D(g.TEXTURE_2D,0,g.RG16F,W,H,0,g.RG,g.FLOAT,A);for(const[k,v]of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,v);g.activeTexture(g.TEXTURE0);
+  const c=document.createElement('canvas'),R=c.width=this.phone?1536:2048;c.height=Math.round(R*G.hh/G.w);const k=c.getContext('2d'),s=R/G.w,X=x=>(x+G.w/2)*s,Z=z=>(z+G.hh/2)*s;k.fillStyle='#000';k.fillRect(0,0,R,c.height);k.globalCompositeOperation='lighter';for(const[i,p]of G.P.entries()){const r=(G.F&&G.kinds[i]==='S'?1.9:1.1)*s,q=k.createRadialGradient(X(p.x),Z(p.z),0,X(p.x),Z(p.z),r);q.addColorStop(0,'#0f0');q.addColorStop(.6,'#0a0');q.addColorStop(1,'#000');k.fillStyle=q;k.beginPath();k.arc(X(p.x),Z(p.z),r,0,7);k.fill()}
+  k.lineCap=k.lineJoin='round';k.lineWidth=Math.max(1.6,.11*s);k.strokeStyle='#f00';for(const r of G.roads){k.beginPath();k.moveTo(X(r[0][0]),Z(r[0][1]));for(let i=1;i<r.length-1;i++)k.quadraticCurveTo(X(r[i][0]),Z(r[i][1]),X((r[i][0]+r[i+1][0])/2),Z((r[i][1]+r[i+1][1])/2));k.lineTo(X(r.at(-1)[0]),Z(r.at(-1)[1]));k.stroke()}
+  g.bindTexture(g.TEXTURE_2D,this.tex);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
+  // ağaçlar: engebeli, deniz ve yol olmayan hücrelerde
+  const r=rng(77),n=this.phone?260:520;this.trees=[];for(let i=0;i<n*8&&this.trees.length<n;i++){const x=(r()-.5)*G.F.w*1.05,z=(r()-.5)*G.F.h*1.05,q=G.ix(x,z),m=G.h(x,z);if(m<4||m>2300||G.road[q]||G.rough[q]<(r()<.25?0:1)||G.P.some(p=>dist(p,{x,z})<2.4))continue;this.trees.push([x,G.y(x,z),z,.42+r()*.45])}}
+ clampCam(){const G=this.goal,F=this.F;if(!F)return;G.d=Math.max(17,Math.min(this.dmax||160,G.d));G.x=Math.max(-F.w/2,Math.min(F.w/2,G.x));G.z=Math.max(-F.h/2,Math.min(F.h/2,G.z))}
+ draw(cities,pal,T){const g=this.g,G=this.G;g.viewport(0,0,this.cv.width,this.cv.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);const M=this.M;g.useProgram(M.p);g.uniformMatrix4fv(M.u.VP,false,this.VP);g.uniform2f(M.u.E,G.w,G.hh);g.uniform2f(M.u.D,G.F.w/2,G.F.h/2);g.uniform2f(M.u.px2,1/(this.phone?768:1024),1/((this.phone?768:1024)*G.hh/G.w));g.uniform3f(M.u.HS,G.lo,G.S>.003?200:500,.0017/G.S);g.uniform1f(M.u.T,T);g.uniform1f(M.u.px,this.cam.d*.62/this.ch);g.uniform1i(M.u.nc,cities.length);const a=new Float32Array(96),b=new Float32Array(96);cities.forEach((c,i)=>{a.set([c.x,c.z,c.o,0],i*4);b.set([c.from,c.rr,0,0],i*4)});g.uniform4fv(M.u.C,a);g.uniform4fv(M.u.Q,b);g.uniform3fv(M.u.P,pal.flat());g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.ht);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.tex);g.bindVertexArray(this.ma);g.drawElements(g.TRIANGLES,this.mn,g.UNSIGNED_INT,0);
+  const P=this.P;g.useProgram(P.p);g.uniformMatrix4fv(P.u.VP,false,this.VP);g.uniform2f(P.u.E,G.w,G.hh);g.uniform1f(P.u.T,T);for(const sh of[1,0]){g.uniform1f(P.u.shadow,sh);if(sh){g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthFunc(g.LESS)}else{g.disable(g.BLEND);g.depthFunc(g.LEQUAL)}
+   for(const k in this.mod){const m=this.mod[k];if(!m.list.length)continue;g.bindVertexArray(m.a);g.bindBuffer(g.ARRAY_BUFFER,this.ib);g.bufferData(g.ARRAY_BUFFER,new Float32Array(m.list),g.DYNAMIC_DRAW);g.uniform1f(P.u.S,m.scale);g.uniform3fv(P.u.piv,m.pivot);g.drawElementsInstanced(g.TRIANGLES,m.ni,g.UNSIGNED_SHORT,0,m.list.length/11);if(!sh)m.list.length=0}}
+  g.bindVertexArray(null)}
+}
