@@ -32,3 +32,5 @@ Yakın ölçek: gerçek yükseklik verisi üstünde tank, topçu, helikopter ve 
 | `v5/` | İkmal hattı, hava durumu, kilit nokta, komutan uzmanlığı |
 
 Ana adres en yeni sürüme yönlendirir; bütün sürümler `surumler/` sayfasındadır. `v1/` ilk sürümün sayfasıdır, dosyaları köktedir.
+
+`v6/`: eğitim, tekrar izleme, seri, oyuncu kartı ve engelleme, onaylı sonuç, telefona kurma (motor v5 ile ortak).
