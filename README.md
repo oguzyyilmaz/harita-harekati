@@ -22,3 +22,13 @@ Yakın ölçek: gerçek yükseklik verisi üstünde tank, topçu, helikopter ve 
 - `motor2.js`: savaş motoru, yol bulma, sınıf dengesi (`UNIT`, `HIT`, `KIND` tabloları).
 - `arazi.js`: yükseklik karolarını indirir ve araziyi çizer. Veri: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
 - `oyun2.js`: arayüz ve çevrimiçi savaş. `ag.js`, `cizim.js` ve `secp256k1.js` v1 ile ortaktır.
+
+## v3, v4, v5
+
+| Klasör | Eklenen |
+| --- | --- |
+| `v3/` | 8 kol, takım ve birlikte türleri, süren savaşa katılma, izleme, kurucu devri, rövanş, küçük harita |
+| `v4/` | Haftalık dünya cephesi, toplanma saati, görevler, arkadaşlar (motor ve arazi v3 ile ortak) |
+| `v5/` | İkmal hattı, hava durumu, kilit nokta, komutan uzmanlığı |
+
+Ana adres en yeni sürüme yönlendirir; bütün sürümler `surumler/` sayfasındadır. `v1/` ilk sürümün sayfasıdır, dosyaları köktedir.
